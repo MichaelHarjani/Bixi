@@ -1,13 +1,15 @@
 """Export notebooks/Presentation.ipynb to a reveal.js slide deck with code hidden,
 then size each chart so the finding and its chart fit on one screen.
 
-Usage:  uv run python scripts/make_slides.py
+Usage:  uv run python scripts/make_slides.py [Presentation.ipynb | CitiesPresentation.ipynb]
 """
 
 import subprocess
 from pathlib import Path
 
-NB = Path(__file__).resolve().parent.parent / "notebooks" / "Presentation.ipynb"
+import sys
+
+NB = Path(__file__).resolve().parent.parent / "notebooks" / (sys.argv[1] if len(sys.argv) > 1 else "Presentation.ipynb")
 HTML = NB.with_suffix(".slides.html")
 
 subprocess.run(["jupyter", "nbconvert", str(NB), "--to", "slides", "--no-input",

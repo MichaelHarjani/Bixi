@@ -46,33 +46,32 @@ Maps use City of Montréal open data (`notebooks/mtl_map.py`): [borough boundari
 clipped to the [land outline](https://donnees.montreal.ca/dataset/limites-terrestres), plus [streets](https://donnees.montreal.ca/dataset/geobase),
 [bike lanes](https://donnees.montreal.ca/dataset/pistes-cyclables), STM metro lines (OpenStreetMap) and [parks](https://donnees.montreal.ca/dataset/grands-parcs-parcs-d-arrondissements-et-espaces-publics) for the zoomed maps and the animation.
 
-## Live station logger
+## Eleven cities
 
-BIXI's live feed (GBFS `station_status`) gives the real number of bikes and free docks at every station, but only
-for *now*. It's refreshed about every 10 s and keeps no history. `scripts/gbfs_logger.py` polls it every 60 s and
-appends a row whenever a station's numbers change (`data/gbfs/log/YYYY-MM-DD.csv`, ~10 MB/day in summer), plus a
-daily copy of the station list and dock counts.
-
-It runs as a systemd user service:
+`notebooks/Cities.ipynb` (slides: `notebooks/CitiesPresentation.slides.html`) compares BIXI with 10 other systems that
+publish every trip, ~950 million trips in all: Citi Bike (NYC), Ecobici (Mexico City), Santander Cycles (London),
+Bike Share Toronto, Capital Bikeshare (DC), Divvy (Chicago), Bluebikes (Boston), Bay Wheels (SF), Oslo Bysykkel and
+Mobi (Vancouver). One script per source under `scripts/cities/` (the four Lyft-run US systems share
+`lyft_systems.py`) converts each to the same format in `data/cities/<city>/trips.parquet`, with Open-Meteo daily
+weather; `scripts/cities/summaries.py` aggregates them for the notebook. Each script's docstring lists the source's
+quirks (timezone switches, duplicated months, broken labels) and how they're handled.
 
 ```bash
-systemctl --user status bixi-gbfs-logger      # is it running?
-uv run python scripts/gbfs_log_status.py      # coverage per day + any gaps
-journalctl --user -u bixi-gbfs-logger -f      # its log
-systemctl --user stop bixi-gbfs-logger        # stop; `disable --now` to stop for good
+uv run python scripts/cities/toronto.py        # likewise sf.py, vancouver.py, london.py, oslo.py, mexico_city.py, montreal.py
+uv run python scripts/cities/lyft_systems.py nyc   # nyc | chicago | dc | boston  (NYC: ~33 GB download)
+uv run python scripts/cities/summaries.py
+uv run python scripts/cities/speeds.py       # distance-vs-time, commute speeds, station table (2025)
+uv run python scripts/cities/elevation.py vancouver mexico_city ...   # station elevations (OpenTopoData SRTM)
+uv run python scripts/cities/route_speeds.py vancouver mexico_city ... # route 30k commutes on OSM → real street speed
+uv run python scripts/cities/pricing.py         # membership / guest prices (hand-collected Nov 2026) + CAD conversion
+uv run python scripts/cities/coverage.py        # residents within 500 m of a station (OSM city limits + GHSL 2025 population grid, ~1.2 GB in data/population)
+uv run python scripts/cities/rush.py            # trips per 100 nearby residents, morning/evening rush, bikes in motion
 ```
 
-It only logs while this computer is on and awake, so sleep or suspend leaves gaps. Bikes at a station at any
-moment = its latest row before that moment:
-
-```python
-import duckdb
-duckdb.sql("""
-    SELECT station_id, arg_max(bikes, polled_at) AS bikes, arg_max(docks, polled_at) AS free_docks
-    FROM read_csv('data/gbfs/log/*.csv', union_by_name=true)
-    WHERE polled_at <= TIMESTAMP '2027-06-17 17:30'
-    GROUP BY 1""")
-```
+Headline findings: BIXI is the 3rd-busiest system (14.0M trips in 2025, after New York and Mexico City); Toronto
+(+223 %) and Montréal (+151 %) grew fastest since 2019 while Oslo halved; Montréal is by far the most seasonal
+year-round system (1.4 % of trips in Dec–Feb); a 10–20 mm rainy day costs most cities about a third of their trips;
+every city rides more as it gets warmer, up to ~30 °C.
 
 ## Dataset
 

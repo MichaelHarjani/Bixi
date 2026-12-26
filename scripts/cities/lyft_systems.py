@@ -25,7 +25,7 @@ from pathlib import Path
 import duckdb
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import city_dir, connect, download, fetch_weather, finalize, lyft_trips, zips_to_parquet  # noqa: E402
+from common import CITY_INFO, city_dir, connect, download, fetch_weather, finalize, lyft_trips, zips_to_parquet  # noqa: E402
 
 SYSTEMS = {
     "nyc": ("tripdata", lambda k: not k.startswith("JC")),            # skip Jersey City
@@ -34,6 +34,7 @@ SYSTEMS = {
     "boston": ("hubway-data", lambda k: True),
 }
 CITY = sys.argv[1]
+TZ = CITY_INFO[CITY][4]
 BUCKET, keep = SYSTEMS[CITY]
 D = city_dir(CITY)
 RAW, PQ = D / "raw", D / "parquet"
@@ -85,22 +86,37 @@ for f in old:
     slat, slng = pick(cs, r"^start_station_latitude$", r"^start_lat"), pick(cs, r"^start_station_longitude$", r"^start_lng", r"^start_lon")
     elat, elng = pick(cs, r"^end_station_latitude$", r"^end_lat"), pick(cs, r"^end_station_longitude$", r"^end_lng", r"^end_lon")
     ut = pick(cs, r"^user_?type$", r"^member_type$", r"user_type$", r"^member_casual$")
+    bike = pick(cs, r"^bike_?id$", r"^bike_number$", r"bike_?id$")
     if not (st and et and (sn or sid) and (en or eid)):
         print(f"  skipping {f.name}: unrecognised columns {cs}")
         continue
     q = lambda c: f'"{c}"' if c else "NULL"
+    # Some files are silently in UTC (e.g. Bluebikes Jan 2021 – Aug 2022). Real weekday evening peaks are at
+    # 16–18h local, so a peak at 20h or later means UTC → convert those files to local time.
+    pm_peak = con.sql(f"""
+        SELECT hour(t) FROM (SELECT try_strptime({q(st)}, {TS}) AS t FROM '{f}')
+        WHERE isodow(t) <= 5 AND hour(t) >= 12 GROUP BY 1 ORDER BY count(*) DESC LIMIT 1""").fetchall()
+    utc = bool(pm_peak) and pm_peak[0][0] >= 20
+    loc = lambda col: (f"timezone('{TZ}', timezone('UTC', try_strptime({q(col)}, {TS})))" if utc
+                       else f"try_strptime({q(col)}, {TS})")
+    if utc:
+        print(f"  {f.name}: evening peak at {pm_peak[0][0]}h → treating as UTC")
     parts.append(f"""
-    SELECT try_strptime({q(st)}, {TS}) AS started_at, try_strptime({q(et)}, {TS}) AS ended_at,
+    SELECT {loc(st)} AS started_at, {loc(et)} AS ended_at,
            coalesce({q(sn)}, {q(sid)}) AS start_station, coalesce({q(en)}, {q(eid)}) AS end_station,
            TRY_CAST({q(slat)} AS DOUBLE) AS start_lat, TRY_CAST({q(slng)} AS DOUBLE) AS start_lng,
            TRY_CAST({q(elat)} AS DOUBLE) AS end_lat, TRY_CAST({q(elng)} AS DOUBLE) AS end_lng,
            CASE WHEN lower({q(ut)}) IN ('subscriber', 'member', 'registered', 'annual member') THEN true
                 WHEN lower({q(ut)}) IN ('customer', 'casual', 'dependent', 'casual member') THEN false END AS member,
-           CAST(NULL AS VARCHAR) AS bike_type
+           CAST(NULL AS VARCHAR) AS bike_type, {q(bike)} AS bike_id
     FROM '{f}'""")
 
 con.execute(f"CREATE TEMP TABLE lyft AS {lyft_trips(new)}")
-con.execute(f"CREATE TEMP TABLE classic AS {' UNION ALL '.join(parts)}")
+# Some yearly zips hold each month twice (a full-month CSV *and* the same month split into parts, e.g. Citi
+# Bike 2013 and 2018), so classic trips are de-duplicated on time, stations and bike.
+con.execute(f"""CREATE TEMP TABLE classic AS
+    SELECT DISTINCT ON (started_at, ended_at, start_station, end_station, bike_id) * EXCLUDE (bike_id)
+    FROM ({' UNION ALL '.join(parts)})""")
 # classic trips without coordinates: borrow the station's coordinates from the Lyft-format years
 con.execute("""
 CREATE TEMP TABLE coords AS

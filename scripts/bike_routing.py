@@ -6,7 +6,8 @@ arterials are avoided (× 1.5 – 2), sidewalks/footpaths are a last resort (× 
 are excluded. One-way restrictions are ignored, since many BIXI riders ride contraflow on
 Montréal's contraflow bike lanes.
 
-The network is built from scripts/fetch_osm.py's roads_*.json and cached as a .npz.
+The network is built from scripts/fetch_osm.py's roads_*.json and cached as a .npz. Other cities pass their own
+OSM folder and latitude: Router(osm_dir, lat0) (see scripts/cities/route_speeds.py).
 """
 
 import json
@@ -48,10 +49,12 @@ def _way_cost(tags):
     return c
 
 
-def build_network():
-    """Return (xy[N,2] lng/lat, cumulative graph as CSR, is-cycleway flag per edge not kept)."""
-    if CACHE.exists():
-        z = np.load(CACHE)
+def build_network(osm=OSM, lat0=LAT0):
+    """Return (xy[N,2] lng/lat, (src, dst, weight, length_m)) for the roads_*.json in `osm`."""
+    cache = osm / "network.npz"
+    m_lng = M_PER_DEG_LAT * np.cos(np.radians(lat0))
+    if cache.exists():
+        z = np.load(cache)
         return z["xy"], (z["src"], z["dst"], z["w"], z["length"])
     ids, xy, src, dst, w, length = {}, [], [], [], [], []
 
@@ -62,7 +65,7 @@ def build_network():
             xy.append((lon, lat))
         return i
 
-    for f in sorted(OSM.glob("roads_*.json")):
+    for f in sorted(osm.glob("roads_*.json")):
         for way in json.load(open(f))["elements"]:
             c = _way_cost(way.get("tags", {}))
             if c is None:
@@ -73,16 +76,18 @@ def build_network():
                     src.append(a); dst.append(b); w.append(c)
     xy = np.asarray(xy)
     src, dst, w = np.asarray(src), np.asarray(dst), np.asarray(w)
-    d = np.hypot((xy[src, 0] - xy[dst, 0]) * M_PER_DEG_LNG, (xy[src, 1] - xy[dst, 1]) * M_PER_DEG_LAT)
+    d = np.hypot((xy[src, 0] - xy[dst, 0]) * m_lng, (xy[src, 1] - xy[dst, 1]) * M_PER_DEG_LAT)
     length = d
     w = w * d
-    np.savez(CACHE, xy=xy, src=src, dst=dst, w=w, length=length)
+    np.savez(cache, xy=xy, src=src, dst=dst, w=w, length=length)
     return xy, (src, dst, w, length)
 
 
 class Router:
-    def __init__(self):
-        self.xy, (src, dst, w, _) = build_network()
+    def __init__(self, osm=OSM, lat0=LAT0):
+        self.scale = np.array([M_PER_DEG_LAT * np.cos(np.radians(lat0)), M_PER_DEG_LAT])
+        self.xy, (src, dst, w, self.length) = build_network(osm, lat0)
+        self.src, self.dst = src, dst
         n = len(self.xy)
         g = coo_matrix((np.r_[w, w], (np.r_[src, dst], np.r_[dst, src])), shape=(n, n)).tocsr()
         # keep the largest connected component so every snapped station can reach every other
@@ -90,12 +95,12 @@ class Router:
         main = np.bincount(labels).argmax()
         self.ok = np.flatnonzero(labels == main)
         self.g = g
-        pts = self.xy[self.ok] * [M_PER_DEG_LNG, M_PER_DEG_LAT]
+        pts = self.xy[self.ok] * self.scale
         self.tree = cKDTree(pts)
 
     def snap(self, lng, lat):
         """Nearest network node for each point, and the snap distance in metres."""
-        d, i = self.tree.query(np.column_stack([lng, lat]) * [M_PER_DEG_LNG, M_PER_DEG_LAT])
+        d, i = self.tree.query(np.column_stack([lng, lat]) * self.scale)
         return self.ok[i], d
 
     def routes(self, pairs, batch=64, log=print):
@@ -118,3 +123,7 @@ class Router:
             if log and k % (batch * 4) == 0:
                 log(f"  routed from {min(k + batch, len(starts))}/{len(starts)} start stations")
         return out
+
+    def path_m(self, path):
+        """Length in metres of a node path."""
+        return float(np.hypot(*((self.xy[path[1:]] - self.xy[path[:-1]]) * self.scale).T).sum())

@@ -169,9 +169,15 @@ def zips_to_parquet(zips, out_dir, con=None):
             elif name.lower().endswith(".csv"):
                 yield zf, info, f"{prefix}{Path(name).stem}"
 
+    import re
+
     for z in zips:
+        zdate = re.match(r"\d{6}", Path(z).name)
         with zipfile.ZipFile(z) as zf:
             for src, info, stem in walk(zf, ""):
+                # Divvy's 202601 zip holds a CSV mislabelled 202501 (it is January 2026): trust the zip's date
+                if zdate and re.match(r"\d{6}", stem) and not stem.startswith(zdate.group()):
+                    stem = f"{zdate.group()}__{stem}"
                 target = out_dir / f"{stem}.parquet"
                 if target.exists():
                     continue
