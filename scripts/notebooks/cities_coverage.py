@@ -72,7 +72,7 @@ less than Montréal (7.4), Boston (7.1) or Washington (9.2), whose systems also 
 Coverage is part of the story: Citi Bike covers just over half of New Yorkers (54 %). Staten Island, most of Queens and
 the north-east Bronx have no stations. **Counting only the people who live near a station, New York is among the most
 intensely used systems (9.9 trips per resident a year), behind only Mexico City**, and Montréal is close behind (7.8).
-Mexico City's 19.9 is inflated by commuters: Ecobici covers only the central business districts, where the daytime
+Mexico City's 20.8 is inflated by commuters: Ecobici covers only the central business districts, where the daytime
 population is far larger than the resident one.
 
 **Vancouver: you're right, it's only half a city.** 47 % of Vancouverites live within 500 m of a station. Mobi stops

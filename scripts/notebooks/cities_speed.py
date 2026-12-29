@@ -76,7 +76,7 @@ t3 = sb_[sb_.km == 3.125].pivot(index='city', columns='bike_type', values='med')
 t3.assign(saved_min=t3.classic - t3.electric).round(1)
 """)
 cm_text = """
-**Classic bikes commute at about 10 – 11 km/h everywhere** (straight-line), from 9.6 in Mexico City and Vancouver to
+**Classic bikes commute at about 10 – 11 km/h everywhere** (straight-line), from 9.6 in Vancouver and 9.7 in Mexico City to
 11.8 in Oslo. **E-bikes add 2 – 4 km/h.** In the big US systems (Chicago, San Francisco, Washington, New York, Boston) the
 boost is +30 – 40 %, taking commuters to 13.4 – 14.9 km/h. In **London, Toronto and Vancouver it's only +17 – 20 %**.
 London's e-bikes, like all of the UK's, stop assisting at 15.5 mph (25 km/h). Toronto's and Vancouver's e-bike

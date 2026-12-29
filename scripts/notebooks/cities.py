@@ -11,7 +11,7 @@ md("""
 ## by Michael Harjani
 
 How does BIXI compare with the other bike-share systems that publish their trips? This notebook puts
-**11 systems** (~950 million trips) through the same pipeline (`scripts/cities/`) and the same analyses:
+**11 systems** (~960 million trips) through the same pipeline (`scripts/cities/`) and the same analyses:
 growth, seasons, daily rhythm, trip length, members and e-bikes, and weather.
 
 Every city is converted to one common format, cleaned with the same rules as BIXI (drop ≤ 60 s, ≥ 24 h,
@@ -68,15 +68,15 @@ md("""
 |---|---|---|---|
 | Montréal | BIXI | 2014 – Aug 2026 | Seasonal until Dec 2023; no member flag after 2021 |
 | New York | Citi Bike | 2013 – Oct 2026 | 2013 & 2018 yearly zips repeat every month (de-duplicated) |
-| Chicago | Divvy | 2013 – Oct 2026 | No coordinates before 2020 (borrowed from later station names) |
+| Chicago | Divvy | 2013 – Oct 2026 | No coordinates before 2020 (borrowed from later station names); Sep 2024 also lists scooters (left out) |
 | Washington | Capital Bikeshare | 2010 – Oct 2026 | The oldest dataset here |
 | Boston | Bluebikes | 2015 – Oct 2026 | Jan 2021 – Aug 2022 files are in UTC (converted) |
 | SF Bay Area | Bay Wheels | 2017 – Oct 2026 | Your old BayWheels project; 70–80 % e-bike since 2020 |
 | Toronto | Bike Share Toronto | Jul 2016 – Sep 2026 | 2016 & H1 2017 in UTC; 2022–23 member labels unusable; Nov 2022 missing |
-| Vancouver | Mobi | 2017 – Oct 2026 | Times rounded to the hour |
-| London | Santander Cycles | 2012 – May 2026 | Sep–Oct 2017 partly missing; drop from 2023 coincides with a format change |
+| Vancouver | Mobi | 2017 – Oct 2026 | Times rounded to the hour; May–Jun 2025 files are in UTC (converted) |
+| London | Santander Cycles | 2012 – May 2026 | Some autumn 2017 files name their columns differently; drop from 2023 coincides with a format change |
 | Oslo | Oslo Bysykkel | 2016 – Nov 2026 | Closed in winter; 2016–18 without coordinates |
-| Mexico City | Ecobici | 2010 – Oct 2026 | New system from late 2022; no member flag |
+| Mexico City | Ecobici | 2010 – Oct 2026 | New system from late 2022, Oct 2022 partly missing at the source; no member flag |
 
 Every city's weekday commute peaks were checked to land at ~8 am and ~5 pm local time in every year (several
 sources had silently switched to UTC for stretches; those are corrected).
@@ -153,7 +153,7 @@ md("""
 Chicago (-9 %) and London (flat) barely dipped, because riders used bikes to avoid the subway and Tube. **Toronto actually grew
 20 % in 2020**, the only system that did. It was in the middle of a large expansion.
 
-**Since 2019 the paths split even more.** Toronto has more than tripled (+223 %). Montréal (+151 %), Mexico City (+129 %,
+**Since 2019 the paths split even more.** Toronto has more than tripled (+223 %). Montréal (+151 %), Mexico City (+139 %,
 mostly its 2022 relaunch) and New York (+122 %) have all more than doubled. Oslo is the one system that shrank, to half its
 2019 size. Its decline started in 2019, the year shared e-scooters arrived there in large numbers. London is down 12 %,
 but its 2023 step down coincides with a change in TfL's export format, so treat that with care.
@@ -261,7 +261,7 @@ ax.set_title('Share of trips on e-bikes (only systems that publish it)')
 plt.show()
 """)
 md("""
-Trips everywhere are short: the median is **9 – 13 minutes** in every city, about 1.3 – 2.1 km. That's the same
+Trips everywhere are short: the median is **9 – 13 minutes** in every city, about 1.4 – 2.1 km. That's the same
 "ride to the next neighbourhood" use the world over. London rides longest (13 minutes, 2.1 km). Since 2019 New York
 (10.2 → 8.8 min), Chicago (11.8 → 9.7) and Washington (11.3 → 9.4) have got *shorter* as e-bikes took over, because
 the same trip is quicker on an e-bike.
@@ -345,7 +345,7 @@ pd.concat([rain.rename(columns=lambda b: f'rain {b}'), temp.rename(columns=lambd
 """)
 md("""
 **Rain matters almost everywhere, and Montréal is right in the middle.** A 10 – 20 mm day costs BIXI about a third
-of its trips (-34 %), the same as London and Washington. **Vancouver (-45 %) and Toronto (-42 %)** are the most
+of its trips (-34 %), the same as London and Washington. **Vancouver (-46 %) and Toronto (-42 %)** are the most
 rain-sensitive. **Mexico City barely notices (-8 %)**: its rain mostly comes as short late-afternoon storms in the
 rainy season, so a "rainy day" there still has dry riding hours.
 
@@ -358,9 +358,9 @@ and Montréal. Nowhere does heat drive riders away the way cold does.
 md("""
 ## Summary
 
-* **Scale:** ~950M trips across 11 systems. Citi Bike is the giant (46M in 2025), and **BIXI is third (14.0M)**,
+* **Scale:** ~960M trips across 11 systems. Citi Bike is the giant (46M in 2025), and **BIXI is third (14.0M)**,
   ahead of London and far ahead of its Canadian peers Toronto (7.8M) and Vancouver (1.1M).
-* **Growth since 2019:** Toronto +223 %, Montréal +151 %, Mexico City +129 %, New York +122 %. Oslo is the only system
+* **Growth since 2019:** Toronto +223 %, Montréal +151 %, Mexico City +139 %, New York +122 %. Oslo is the only system
   that shrank, halving after e-scooters arrived in 2019.
 * **COVID:** Mexico City, Montréal and Washington lost 35 – 50 % in 2020, while New York, Chicago and London barely
   dipped as riders avoided transit. Toronto grew.

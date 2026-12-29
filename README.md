@@ -49,7 +49,7 @@ clipped to the [land outline](https://donnees.montreal.ca/dataset/limites-terres
 ## Eleven cities
 
 `notebooks/Cities.ipynb` (slides: `notebooks/CitiesPresentation.slides.html`) compares BIXI with 10 other systems that
-publish every trip, ~950 million trips in all: Citi Bike (NYC), Ecobici (Mexico City), Santander Cycles (London),
+publish every trip, ~960 million trips in all: Citi Bike (NYC), Ecobici (Mexico City), Santander Cycles (London),
 Bike Share Toronto, Capital Bikeshare (DC), Divvy (Chicago), Bluebikes (Boston), Bay Wheels (SF), Oslo Bysykkel and
 Mobi (Vancouver). One script per source under `scripts/cities/` (the four Lyft-run US systems share
 `lyft_systems.py`) converts each to the same format in `data/cities/<city>/trips.parquet`, with Open-Meteo daily

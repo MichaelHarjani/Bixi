@@ -4,7 +4,9 @@ Source: https://www.mobibikes.ca/en/system-data — one file per month (2018+, p
 from Google Drive (CSV or Excel; two months are Google Sheets, exported as Excel).
 Quirks:
   * May 2025 alone writes dates as 2025/05/31 23:59:42, April 2019 as 4/30/19 23:51.
-  * Departure/Return times are rounded down to the hour (privacy), so trip durations come from the
+  * The May and June 2025 files are stamped in UTC, 7 hours ahead of local time → converted. The first 7 hours of May's
+    file are then the evening of 30 April, which April's file already covers → dropped.
+  * Departure/Return times are rounded to the nearest hour (privacy), so trip durations come from the
     "Duration (sec.)" column and ended_at = started_at + duration. Hour-of-day analysis is fine;
     minute-level analysis isn't possible for Vancouver.
   * Column names drift: "Membership type" / "Membership Type" / "Memebership type" / "Formula";
@@ -85,10 +87,13 @@ con = connect()
 con.register("stations", stations)
 TS = "['%m/%d/%y %H:%M', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%Y/%m/%d %H:%M:%S', '%Y/%m/%d %H:%M', '%m/%d/%Y %H:%M', '%Y-%m-%d']"  # order matters: Apr 2019 is 4/1/19 0:05 (would also fit %Y/%m/%d), May 2025 is 2025/05/31 23:59:42
 finalize(con, f"""
-WITH t AS (
+WITH raw AS (
+    SELECT *, try_strptime(departure, {TS})
+              - to_hours(CASE WHEN regexp_matches(filename, '(May|June)_2025') THEN 7 ELSE 0 END) AS started_at
+    FROM read_csv('{CSV}/*.csv', all_varchar=true, union_by_name=true, ignore_errors=true, filename=true)),
+t AS (
     SELECT DISTINCT
-           try_strptime(departure, {TS}) AS started_at,
-           try_strptime(departure, {TS}) + to_seconds(TRY_CAST(TRY_CAST(duration_s AS DOUBLE) AS BIGINT)) AS ended_at,
+           started_at, started_at + to_seconds(TRY_CAST(TRY_CAST(duration_s AS DOUBLE) AS BIGINT)) AS ended_at,
            dep_station AS start_station, ret_station AS end_station,
            regexp_extract(dep_station, '^(\\d{{4}})') AS sid, regexp_extract(ret_station, '^(\\d{{4}})') AS eid,
            CASE WHEN membership ~* '(pay|per ride|24 ?h|single|90 min|guest)'
@@ -97,7 +102,7 @@ WITH t AS (
            END AS member,
            CASE WHEN lower(electric) IN ('true', '1', 'yes') THEN 'electric'
                 WHEN lower(electric) IN ('false', '0', 'no') THEN 'classic' END AS bike_type
-    FROM read_csv('{CSV}/*.csv', all_varchar=true, union_by_name=true, ignore_errors=true))
+    FROM raw WHERE NOT (filename LIKE '%May_2025%' AND started_at < TIMESTAMP '2025-05-01'))
 SELECT started_at, ended_at, start_station, end_station,
        s.lat AS start_lat, s.lon AS start_lng, e.lat AS end_lat, e.lon AS end_lng, member, bike_type
 -- June 2025 dropped the 4-digit id from names ("Stanley Park - Vancouver Aquarium"): fall back to the name

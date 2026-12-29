@@ -200,7 +200,7 @@ def lyft_trips(files):
 
     E-bikes can be left outside stations, so those trips have no station name. Rather than dropping them,
     they get a pseudo-station from their coordinates rounded to ~100 m ("~37.776,-122.418"). Duplicate
-    ride_ids (files that overlap a month) are removed."""
+    ride_ids (files that overlap a month) are removed, and so are Divvy's scooter trips (September 2024 only)."""
     files = [str(f) for f in files]
     reader = (f"read_parquet({files!r}, union_by_name=true)" if files[0].endswith(".parquet") else
               f"read_csv({files!r}, all_varchar=true, union_by_name=true, ignore_errors=true)")
@@ -216,4 +216,5 @@ def lyft_trips(files):
            CASE WHEN rideable_type ILIKE '%electric%' THEN 'electric'
                 WHEN rideable_type ILIKE '%classic%' OR rideable_type ILIKE '%docked%' THEN 'classic' END AS bike_type
     FROM {reader}
+    WHERE coalesce(rideable_type, '') NOT ILIKE '%scooter%'
     QUALIFY row_number() OVER (PARTITION BY ride_id ORDER BY started_at) = 1"""

@@ -40,7 +40,7 @@ ru[['residents_near', 'weekday_trips', 'trips_per_100', 'am_trips', 'am_per_100'
 md("""
 **Montréal is the most-used system per neighbour in North America.** On a summer weekday BIXI makes **3.8 trips for every
 100 people who live within walking distance of a station**. If everyone rode there and back, that's about **2 in every 100**
-locals on a BIXI each day. New York is close (3.5), and the rest of North America is at 0.9 – 2.0. Mexico City's 6.0 is
+locals on a BIXI each day. New York is close (3.5), and the rest of North America is at 0.9 – 2.0. Mexico City's 6.3 is
 the highest, but much of it is office workers riding around the business districts rather than residents.
 
 **The rush-hour populations:**
@@ -50,7 +50,7 @@ the highest, but much of it is office workers riding around the business distric
   once on an average summer weekday (around 3,500 on a busy dry day, as the animation showed).
 * **New York:** 28,300 morning and 42,600 evening rush trips, with about 3,500 Citi Bikes moving at the 5 pm peak. That's
   more bikes, but fewer per resident than Montréal (0.8 vs 1.0 per 1,000 nearby residents).
-* **Everywhere, the evening rush is bigger than the morning one** (1.1 – 2.7× as many trips). People ride home and run
+* **Everywhere, the evening rush is bigger than the morning one** (1.1 – 2.2× as many trips). People ride home and run
   errands. In the morning, when they can't be late or arrive sweaty, they probably take transit or walk instead. Mexico City, London and Oslo,
   the most commute-driven systems, have the most even mornings and evenings.
 """)

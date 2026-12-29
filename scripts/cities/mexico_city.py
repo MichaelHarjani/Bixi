@@ -9,6 +9,11 @@ Quirks:
     are checked against the month in its file name.
   * Station numbers sometimes carry leading zeros ("091"), so they're normalised to integers; coordinates come
     from GBFS station_information (short_name = station number).
+  * Twelve big stations are published as a pair since 2022 ("271-272", two old stations merged). They keep that name; the
+    old single codes get the pair's coordinates (they stood side by side). A few codes carry the prefix "CE-". Event
+    stations are called "Temporal 1", etc.; anything else is a typing error.
+  * September 2022 mixes two layouts: the old system's rows are DD/MM/YY, the new system's DD/MM/YYYY.
+  * October 2022 lacks the old system's trips at the source (232k rows; the city reports 323k trips).
   * December 2016 writes times on a 12-hour clock ("12:00:07 AM").
   * No member/casual or bike-type field.
 
@@ -41,20 +46,26 @@ print(len(files), "monthly files")
 gbfs = json.loads(urllib.request.urlopen(urllib.request.Request(
     "https://gbfs.mex.lyftbikes.com/gbfs/es/station_information.json", headers=UA), timeout=60).read())
 stations = pd.DataFrame(gbfs["data"]["stations"])[["short_name", "lat", "lon"]]
-stations["sid"] = pd.to_numeric(stations.short_name, errors="coerce").astype("Int64").astype(str)
+stations["sid"] = stations.short_name.astype(str).str.replace(r"\b0+(?=\d)", "", regex=True)
+halves = stations[stations.sid.str.fullmatch(r"\d+-\d+")]
+halves = pd.concat([halves.assign(sid=halves.sid.str.split("-").str[i]) for i in (0, 1)])
+stations = pd.concat([stations, halves[~halves.sid.isin(stations.sid)]], ignore_index=True)
 
 con = connect()
 con.register("stations", stations)
 NAMES = ["gender", "age", "bike", "start_id", "start_date", "start_time", "end_id", "end_date", "end_time"]
-TS = ("['%Y-%m-%d %H:%M:%S.%f', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', "
+# %d/%m/%y must come before %d/%m/%Y, which would read "13/09/22" as the year 22
+TS = ("['%d/%m/%y %H:%M:%S', '%Y-%m-%d %H:%M:%S.%f', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', "
       "'%d/%m/%Y %H:%M:%S.%f', '%d/%m/%Y %H:%M:%S', '%d/%m/%Y %H:%M', '%d/%m/%Y %I:%M:%S %p']")  # Dec 2016: 12:00:07 AM
+con.execute(r"""CREATE MACRO station_code(x) AS CASE   -- '091' -> '91', 'CE-642' -> '642', '271-272' stays, 'Temporal 1' stays
+    WHEN regexp_full_match(trim(x), '(CE-)?\d+(-\d+)?') THEN regexp_replace(replace(trim(x), 'CE-', ''), '\b0+(\d)', '\1', 'g')
+    WHEN x LIKE 'Temporal%' THEN trim(x) END""")
 con.execute(f"""
 CREATE TEMP TABLE raw AS
 SELECT filename,
        try_strptime(trim(start_date) || ' ' || trim(start_time), {TS}) AS started_at,
        try_strptime(trim(end_date) || ' ' || trim(end_time), {TS}) AS ended_at,
-       CAST(TRY_CAST(start_id AS INTEGER) AS VARCHAR) AS start_id,
-       CAST(TRY_CAST(end_id AS INTEGER) AS VARCHAR) AS end_id
+       station_code(start_id) AS start_id, station_code(end_id) AS end_id
 FROM read_csv({[str(f) for f in files]!r}, header=true, names={NAMES!r}, all_varchar=true, null_padding=true,
               delim=',', quote='"', strict_mode=false,
               ignore_errors=true, filename=true, union_by_name=false)""")

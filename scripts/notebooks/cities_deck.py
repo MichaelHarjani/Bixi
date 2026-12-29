@@ -17,7 +17,7 @@ md("""
 ## Overview
 
 BIXI compared with 10 other bike-share systems that publish every trip: New York, Mexico City, London, Toronto,
-Washington, Chicago, Boston, the SF Bay Area, Oslo and Vancouver. **~950 million trips**, one common format, the same
+Washington, Chicago, Boston, the SF Bay Area, Oslo and Vancouver. **~960 million trips**, one common format, the same
 cleaning rules, and the same weather source for every city.
 """)
 code(codes[0], 'skip')
@@ -26,7 +26,7 @@ code(next(c for c in codes if 'fx = []' in c), 'skip')
 slide("""
 ## BIXI is the third-busiest system here
 
-14.0M trips in 2025, behind only New York (45.6M) and Mexico City (19.3M), and ahead of London.
+14.0M trips in 2025, behind only New York (45.6M) and Mexico City (20.1M), and ahead of London.
 """, "Trips in 2025")
 slide("""
 ## Different paths since 2019

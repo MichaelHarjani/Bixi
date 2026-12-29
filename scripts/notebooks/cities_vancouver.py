@@ -23,6 +23,6 @@ van.assign(total=van.sum(axis=1))
 md("""
 Partly. Summer trips are down **22 % since the 2023 peak** (655k → 513k), and the whole drop is on classic bikes
 (-34 %). **E-bike trips are still growing** (+10 %). Unlike Oslo, short and long trips fell about equally (-23 % under
-1 km, -18 % over 2 km), so it doesn't yet look like scooters picking off the short hops. Riders seem to be choosing
+1 km, -19 % over 2 km), so it doesn't yet look like scooters picking off the short hops. Riders seem to be choosing
 between powered options, and Mobi's e-bikes are holding their own against Lime's scooters.
 """)

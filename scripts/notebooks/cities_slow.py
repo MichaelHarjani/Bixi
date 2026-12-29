@@ -49,11 +49,11 @@ three times walking speed, and that includes unlocking, docking and every red li
 
 * **Vancouver isn't slow, it's bendy and hilly.** Its routes are 1.30× the straight line (New York's are 1.24×) because
   of False Creek, the bridges and the seawall. Along the actual route, Vancouver's classic bikes do **12.5 km/h, the same
-  as New York's**, and on flat ground they're as quick as anywhere (12.7 km/h). The difference is the hills: 12 % of
-  Vancouver commutes climb more than 1.5 %, and those crawl at about 10 km/h.
+  as New York's**, and on flat ground they're as quick as New York's (12.8 km/h). The difference is the hills: 13 % of
+  Vancouver commutes climb or drop more than 1.5 %, and the climbs crawl at about 10 km/h.
 * **Mexico City really is the slowest.** Its grid is the most direct here (routes only 1.22× the straight line) and its
   stations are flat (half lie within 14 m of each other in height), so neither detours nor hills explain it. Even at 6 am,
-  on empty streets, it's slower than the other cities. The likeliest suspects are the city itself: it sits at
+  on empty streets, it's slower than every city here but Vancouver. The likeliest suspects are the city itself: it sits at
   **2,240 m**, where each breath holds about a quarter less oxygen, and its wide multi-lane avenues mean long waits at
   lights. The trip data can't tell these apart.
 * **Hills cut both ways.** Oslo is by far the hilliest (30 % of commutes climb or descend more than 1.5 %) and also the
