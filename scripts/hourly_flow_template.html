@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where BIXI bikes flow, hour by hour</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0a0a0a; --land: #191919; --water: #0d1722; --edge: #303030;
+    --ink: #efefef; --ink-2: #9c9c9c; --line: #303030; --axis: #474747;
+    --lose: #338ced; --mid: #4a4a4a; --gain: #eb6263; --accent: #338ced;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; line-height: 1.3; margin: 0 0 2px; }
+  p { margin: 0; }
+  .muted { color: var(--ink-2); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 14px 0 10px; }
+  button, .seg label { font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 1px solid var(--axis);
+    border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button { min-width: 76px; }
+  button:hover, .seg label:hover { border-color: var(--ink-2); }
+  .seg { display: flex; border: 0; padding: 0; margin: 0; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { border-radius: 0; margin-left: -1px; }
+  .seg label:first-of-type { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg label:last-of-type { border-radius: 0 6px 6px 0; }
+  .seg input:checked + label { background: #2b2b2b; border-color: var(--ink-2); }
+  :focus-visible, .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .check { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+
+  .hours { position: relative; }
+  .bars { display: flex; height: 56px; align-items: flex-end; border-bottom: 1px solid var(--axis); }
+  .bars div { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; cursor: pointer; }
+  .bars i { display: block; width: 100%; max-width: 24px; margin: 0 auto; background: #474747; border-radius: 4px 4px 0 0; min-height: 1px; }
+  .bars div:hover i { background: #6b6b6b; }
+  .bars div.on i { background: var(--accent); }
+  /* a 16px thumb whose centre lines up with the middle of each bar */
+  .hours input { display: block; width: calc(100% - 100% / 24 + 16px); margin: 4px 0 0 calc(100% / 48 - 8px); height: 20px;
+    -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+  .hours input::-webkit-slider-runnable-track { height: 2px; background: var(--axis); }
+  .hours input::-moz-range-track { height: 2px; background: var(--axis); }
+  .hours input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -7px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--page); }
+  .hours input::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--page); }
+  .ticks { display: flex; color: var(--ink-2); font-size: 11px; }
+  .ticks span { flex: 6; padding-left: 2px; }
+
+  .now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; margin: 12px 0 8px; }
+  .now strong { font-size: 20px; }
+  .map { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--land); }
+  svg { display: block; width: 100%; height: auto; }
+  .st { stroke: var(--land); stroke-width: 1.5; }
+  .ready .st { transition: r .35s, fill .35s; }
+  .st.hot { stroke: var(--ink); stroke-width: 3; }
+  .place { fill: var(--ink); font-size: calc(12px * var(--k, 1.4)); font-weight: 600; text-anchor: middle; pointer-events: none;
+    paint-order: stroke; stroke: var(--land); stroke-width: calc(3px * var(--k, 1.4)); stroke-linejoin: round; opacity: .85; }
+  .tip { position: absolute; pointer-events: none; background: #262626; border: 1px solid var(--axis); border-radius: 6px;
+    padding: 7px 10px; font-size: 12px; line-height: 1.45; max-width: 230px; visibility: hidden; left: 0; top: 0; }
+  .tip b { display: block; font-size: 14px; }
+  .tip span { display: block; color: var(--ink-2); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 10px 0 14px; font-size: 12px; color: var(--ink-2); align-items: center; }
+  .legend > div { display: flex; align-items: center; gap: 8px; }
+  .ramp { width: 110px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--lose), var(--mid), var(--gain)); }
+  .legend svg { width: auto; flex: none; }
+
+  details { border-top: 1px solid var(--line); padding: 10px 0; }
+  summary { cursor: pointer; font-size: 13px; }
+  .scroll { max-height: 320px; overflow: auto; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  caption { text-align: left; color: var(--ink-2); padding: 4px 0; }
+  th, td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-2); font-weight: 500; position: sticky; top: 0; background: var(--page); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .ready .st { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Where BIXI bikes flow, hour by hour</h1>
+  <p class="muted" id="sub"></p>
+
+  <div class="controls">
+    <fieldset class="seg" id="days" aria-label="Day type"></fieldset>
+    <button id="play" type="button">Play</button>
+    <label class="check"><input type="checkbox" id="arrows" checked> Show arrows</label>
+  </div>
+
+  <div class="hours">
+    <div class="bars" id="bars" aria-hidden="true"></div>
+    <input type="range" id="hour" min="0" max="23" step="1" aria-label="Hour of the day">
+    <div class="ticks" aria-hidden="true"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span></div>
+  </div>
+
+  <div class="now"><strong id="when"></strong><span class="muted" id="total"></span></div>
+
+  <div class="map" id="map">
+    <svg id="svg" role="img" aria-label="Map of BIXI stations and net bike flows for the selected hour. The same numbers are in the tables below."></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+
+  <div class="legend">
+    <div><span id="lo"></span><span class="ramp"></span><span id="hi"></span></div>
+    <div id="sizes"></div>
+    <div><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true"><path d="M1 6H24" stroke="#efefef" stroke-width="3"/><path d="M23 1L33 6L23 11Z" fill="#efefef"/></svg>
+      biggest net flows between areas (thicker = more bikes)</div>
+  </div>
+
+  <details id="dFlows"><summary>Table: biggest flows between areas this hour</summary><div class="scroll" id="tFlows"></div></details>
+  <details id="dStations"><summary>Table: every station this hour</summary><div class="scroll" id="tStations"></div></details>
+  <p class="muted">Averages per day from BIXI's published trips. Each area is a group of nearby stations, named after its
+    busiest one. Bikes moved by truck aren't in the trip data.</p>
+</main>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+const link = new URLSearchParams(location.hash.slice(1));      // e.g. #hour=17&day=1 opens at 5 pm on a weekend
+const state = { day: link.get('day') === '1' ? 1 : 0, hour: Math.min(23, Math.max(0, parseInt(link.get('hour') ?? 8, 10) || 0)), arrows: true };
+
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const html = (tag, text, parent, cls) => {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const clock = h => `${h % 12 || 12} ${h % 24 < 12 ? 'am' : 'pm'}`;
+const span = h => `${clock(h)} – ${clock(h + 1)}`;
+const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
+const radius = total => total > 0 ? Math.max(1.8, 20 * Math.sqrt(total / D.maxTotal)) : 0;
+
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const LOSE = rgb('#338ced'), MID = rgb('#4a4a4a'), GAIN = rgb('#eb6263');
+const colour = net => {
+  const t = Math.min(1, Math.abs(net) / D.netLimit), to = net < 0 ? LOSE : GAIN;
+  return `rgb(${MID.map((m, i) => Math.round(m + (to[i] - m) * t)).join(',')})`;
+};
+
+// ---------------------------------------------------------------- static parts
+const svg = $('svg');
+svg.setAttribute('viewBox', `0 0 ${D.w} ${D.h}`);
+el('path', { d: D.boroughs, fill: 'none', stroke: '#303030', 'stroke-width': 1.5 }, svg);
+el('path', { d: D.water, fill: '#0d1722', 'fill-rule': 'evenodd' }, svg);
+const gStations = el('g', {}, svg), gArrows = el('g', { 'pointer-events': 'none' }, svg), gLabels = el('g', {}, svg);
+const dots = D.stations.map(([, x, y]) => el('circle', { class: 'st', cx: x, cy: y, r: 0 }, gStations));
+for (const [t, x, y] of D.labels) el('text', { class: 'place', x, y }, gLabels).textContent = t;
+const scaleText = () => svg.style.setProperty('--k', D.w / (svg.clientWidth || 720));
+new ResizeObserver(scaleText).observe(svg);
+scaleText();
+
+$('sub').textContent = `Average day, June to September 2025 (${D.nDays[0]} weekdays, ${D.nDays[1]} weekend days). Drag the slider or press Play.`;
+$('lo').textContent = `Loses ${D.netLimit}+ bikes an hour`;
+$('hi').textContent = `Gains ${D.netLimit}+`;
+for (const v of [10, 50].filter(v => v <= D.maxTotal)) {
+  const r = radius(v) * 0.72;                       // about the size it has on a 720px-wide map
+  const s = el('svg', { width: 2 * r + 2, height: 2 * r + 2, 'aria-hidden': 'true' }, $('sizes'));
+  el('circle', { cx: r + 1, cy: r + 1, r, fill: '#9c9c9c' }, s);
+  html('span', `${v}`, $('sizes'));
+}
+html('span', 'trips an hour, in and out', $('sizes'));
+
+D.days.forEach((name, i) => {
+  const input = html('input', null, $('days'));
+  Object.assign(input, { type: 'radio', name: 'day', id: `day${i}`, checked: i === state.day });
+  input.addEventListener('change', () => { state.day = i; render(); });
+  html('label', name, $('days')).htmlFor = input.id;
+});
+
+const peak = Math.max(...D.system.flat());
+const bars = Array.from({ length: 24 }, (_, h) => {
+  const slot = html('div', null, $('bars'));
+  html('i', null, slot);
+  slot.addEventListener('click', () => { stop(); go(h); });
+  return slot;
+});
+
+// ---------------------------------------------------------------- arrows
+const MAX_ARROWS = 22;                              // the table lists more
+function arrow([a, b, net]) {
+  let [, x0, y0] = D.areas[a], [, x1, y1] = D.areas[b];
+  const gap = Math.min(9, Math.hypot(x1 - x0, y1 - y0) * 0.12) / (Math.hypot(x1 - x0, y1 - y0) || 1);
+  [x0, y0, x1, y1] = [x0 + (x1 - x0) * gap, y0 + (y1 - y0) * gap, x1 - (x1 - x0) * gap, y1 - (y1 - y0) * gap];
+  const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, share = net / D.maxFlow;
+  const w = 1.5 + 6 * share, head = 8 + 1.7 * w;
+  const cx = (x0 + x1) / 2 - dy * 0.14, cy = (y0 + y1) / 2 + dx * 0.14;      // slight bend, always to the same side
+  const tl = Math.hypot(x1 - cx, y1 - cy) || 1, ux = (x1 - cx) / tl, uy = (y1 - cy) / tl;
+  const bx = x1 - ux * Math.min(head, len * 0.6), by = y1 - uy * Math.min(head, len * 0.6);
+  const line = `M${x0} ${y0}Q${cx} ${cy} ${bx} ${by}`, half = head * 0.5;
+  const tri = `M${x1} ${y1}L${bx - uy * half} ${by + ux * half}L${bx + uy * half} ${by - ux * half}Z`;
+  const g = el('g', { opacity: (0.45 + 0.5 * share).toFixed(2) }, gArrows);
+  el('path', { d: line, fill: 'none', stroke: '#191919', 'stroke-width': w + 3 }, g);
+  el('path', { d: tri, fill: '#efefef', stroke: '#191919', 'stroke-width': 3, 'paint-order': 'stroke' }, g);
+  el('path', { d: line, fill: 'none', stroke: '#efefef', 'stroke-width': w }, g);
+}
+
+// ---------------------------------------------------------------- tables
+function table(host, caption, heads, rows) {
+  const t = html('table');
+  html('caption', caption, t);
+  const tr = html('tr', null, html('thead', null, t));
+  heads.forEach(([h, num]) => { html('th', h, tr, num ? 'n' : '').scope = 'col'; });
+  const body = html('tbody', null, t);
+  for (const r of rows) {
+    const row = html('tr', null, body);
+    r.forEach((v, i) => html('td', v, row, heads[i][1] ? 'n' : ''));
+  }
+  host.replaceChildren(t);
+}
+function tables() {
+  const { day, hour } = state, when = `${D.days[day]}, ${span(hour)}, average per day`;
+  if ($('dFlows').open) table($('tFlows'), when, [['From (area around)'], ['To (area around)'], ['Net', 1], ['There', 1], ['Back', 1]],
+    D.flows[day][hour].map(([a, b, net, there, back]) => [D.areas[a][0], D.areas[b][0], signed(net), there.toFixed(1), back.toFixed(1)]));
+  if ($('dStations').open) table($('tStations'), when, [['Station'], ['Net', 1], ['Arrive', 1], ['Leave', 1]],
+    D.stations.map(([name], i) => [name, D.arr[day][i][hour], D.dep[day][i][hour]])
+      .sort((p, q) => (q[1] - q[2]) - (p[1] - p[2]))
+      .map(([name, a, d]) => [name, signed(a - d), a.toFixed(1), d.toFixed(1)]));
+}
+$('dFlows').addEventListener('toggle', tables);
+$('dStations').addEventListener('toggle', tables);
+
+// ---------------------------------------------------------------- render
+function render() {
+  const { day, hour } = state;
+  dots.forEach((c, i) => {
+    const a = D.arr[day][i][hour], d = D.dep[day][i][hour];
+    c.setAttribute('r', radius(a + d).toFixed(1));
+    c.setAttribute('fill', colour(a - d));
+  });
+  gArrows.replaceChildren();
+  if (state.arrows) D.flows[day][hour].slice(0, MAX_ARROWS).reverse().forEach(arrow);       // biggest drawn last, on top
+  bars.forEach((slot, h) => {
+    slot.classList.toggle('on', h === hour);
+    slot.firstChild.style.height = `${100 * D.system[day][h] / peak}%`;
+    slot.title = `${span(h)}: ${D.system[day][h].toLocaleString('en-CA')} trips`;
+  });
+  $('hour').value = hour;
+  $('hour').setAttribute('aria-valuetext', span(hour));
+  $('when').textContent = `${D.days[day]}, ${span(hour)}`;
+  $('total').textContent = `${D.system[day][hour].toLocaleString('en-CA')} trips start in this hour, all stations`;
+  tables();
+  if (hot >= 0) tip(hot);
+}
+const go = h => { state.hour = (h + 24) % 24; render(); };
+
+let timer = null;
+function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+$('play').addEventListener('click', () => {
+  if (timer) return stop();
+  $('play').textContent = 'Pause';
+  go(state.hour + 1);
+  timer = setInterval(() => go(state.hour + 1), 1200);
+});
+$('hour').addEventListener('input', e => { stop(); go(+e.target.value); });
+$('arrows').addEventListener('change', e => { state.arrows = e.target.checked; render(); });
+
+// ---------------------------------------------------------------- tooltip: nearest visible station to the pointer
+let hot = -1;
+function tip(i) {
+  const { day, hour } = state, [name, x, y] = D.stations[i], a = D.arr[day][i][hour], d = D.dep[day][i][hour], box = $('tip');
+  box.replaceChildren();
+  html('b', `${signed(a - d)} bikes`, box);
+  html('div', name, box);
+  html('span', `${a.toFixed(1)} arrive, ${d.toFixed(1)} leave`, box);
+  const k = svg.clientWidth / D.w, W = $('map').clientWidth, H = $('map').clientHeight;
+  const left = x * k + 14 + box.offsetWidth > W ? x * k - 14 - box.offsetWidth : x * k + 14;
+  box.style.left = `${Math.max(4, left)}px`;
+  box.style.top = `${Math.max(4, Math.min(H - box.offsetHeight - 4, y * k - box.offsetHeight / 2))}px`;
+  box.style.visibility = 'visible';
+}
+function clear() {
+  if (hot >= 0) dots[hot].classList.remove('hot');
+  hot = -1;
+  $('tip').style.visibility = 'hidden';
+}
+svg.addEventListener('pointermove', e => {
+  const r = svg.getBoundingClientRect(), k = D.w / r.width, px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k;
+  let best = -1, dist = 20 * k;
+  D.stations.forEach(([, x, y], i) => {
+    const t = Math.hypot(x - px, y - py);
+    if (t < dist && D.arr[state.day][i][state.hour] + D.dep[state.day][i][state.hour] > 0) { dist = t; best = i; }
+  });
+  if (best === hot) return;
+  clear();
+  if (best >= 0) { hot = best; dots[best].classList.add('hot'); tip(best); }
+});
+svg.addEventListener('pointerleave', clear);
+
+render();
+requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.add('ready')));   // animate changes, not the first draw
+</script>
+</body>
+</html>
