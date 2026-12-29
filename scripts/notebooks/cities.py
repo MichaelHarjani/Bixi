@@ -268,7 +268,7 @@ the same trip is quicker on an e-bike.
 
 **E-bikes are taking over** wherever the data shows it. The Bay Area reached ~80 % in 2026, and New York, Chicago and
 Washington went from 63 – 70 % in 2025 to around 70 % this year. Toronto, London, Boston and Vancouver are further behind,
-at 18 – 36 %. BIXI doesn't publish bike type.
+at 19 – 40 %. BIXI doesn't publish bike type.
 """)
 
 exec(open(__import__('pathlib').Path(__file__).with_name('cities_speed.py')).read())

@@ -13,6 +13,8 @@ So the classic files are read one by one: each file's columns are matched by pat
 start/end station name or id, lat/lng, user type). Classic trips without coordinates borrow their station's
 coordinates from the Lyft-format years (station names are mostly stable). Every CSV is converted to Parquet
 first (common.zips_to_parquet), so Citi Bike's ~150 GB of CSV never sits on disk.
+Bluebikes posted September 2026 as a bare CSV instead of a zip, so monthly CSVs are read too. Its yearly
+2011–2014 CSVs are not: Boston starts in 2015 here.
 
 Usage:  uv run python scripts/cities/lyft_systems.py nyc|chicago|dc|boston
 """
@@ -54,6 +56,14 @@ print(len(zips), "zips")
 
 con = connect()
 zips_to_parquet(sorted(zips), PQ, con)
+for k in keys:                                                       # Bluebikes posted September 2026 as a bare CSV
+    target = PQ / f"{Path(k).stem}.parquet"
+    if re.match(r"\d{6}-.*\.csv$", k) and keep(k) and not target.exists():
+        src = download(f"https://s3.amazonaws.com/{BUCKET}/{k}", RAW / k)
+        con.execute(f"""COPY (SELECT * FROM read_csv('{src}', all_varchar=true, normalize_names=true,
+                                                ignore_errors=true, header=true))
+                        TO '{target}' (FORMAT parquet, COMPRESSION zstd)""")
+        print(f"  {target.name}", flush=True)
 
 files = sorted(PQ.glob("*.parquet"))
 cols = {f: list(duckdb.sql(f"DESCRIBE SELECT * FROM '{f}'").df().column_name) for f in files}
