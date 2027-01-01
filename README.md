@@ -19,6 +19,8 @@ uv run python scripts/download.py        # ~2.1 GB of zips -> data/raw, ~12 GB C
 uv run python scripts/build_dataset.py   # -> data/processed/trips.parquet (2.4 GB, ~1 min)
 uv run python scripts/fetch_weather.py   # daily weather, Environment Canada (Montréal–Trudeau) -> data/weather
 uv run python scripts/fetch_stations.py  # dock counts (BIXI GBFS) + station elevations (Open-Meteo)
+uv run python scripts/neighbourhoods.py  # people, jobs, stations and trips by neighbourhood (2021 census, ~90 MB);
+                                         # needs the GHSL population tile R5_C11 in data/population (see scripts/cities/coverage.py)
 uv run jupyter lab notebooks/
 ```
 

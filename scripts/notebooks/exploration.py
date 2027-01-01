@@ -1083,6 +1083,8 @@ from **72 % of trips in 2014 to 58 % in 2025**, as the network spread into
 Rosemont, Villeray, Hochelaga, Verdun, the South Shore and Laval.
 """)
 
+exec(open(__import__('pathlib').Path(__file__).with_name('exploration_neighbourhoods.py')).read())
+
 md("""
 ## Summary of Findings
 
@@ -1092,6 +1094,7 @@ md("""
 * **Commuter system:** sharp 8h / 17h weekday peaks, but weekends stay nearly as busy as weekdays, unlike the Bay Area.
 * **Members vs casuals:** members take 82 % of trips. Casuals ride ~70 % longer, slower, more on weekends, and return to their start station 3× as often.
 * **Geography:** the Plateau and downtown account for ~60 % of all trips. Weekday mornings move bikes from residential boroughs to downtown, which creates a daily rebalancing problem. Since 2019 the core grew slowest (2.2 – 2.3×), and newly served areas like Mount Royal, Lachine, Saint-Laurent and Longueuil grew 4 – 13×.
+* **Population:** fewer people nearby explain only about 40 % of the gap between new outer and inner stations. The outer ones (beyond 6 km) are 67 % of new locations, with 48 % of the nearby residents and 21 % of the trips. Across neighbourhoods, trips per resident follow distance from downtown (−0.93) and car commuting (−0.90) more closely than density (+0.51).
 * **Weather:** rain is the biggest daily factor, from -9 % for a drizzle to -49 % for 20 mm+. Ridership *rises* with temperature, peaking at 28 – 31 °C (+8 % vs 20 – 25 °C) and only easing slightly above 31 °C. Cold days below 5 °C lose ~63 %. A very wet summer (388 mm vs 248 mm) explains the 2026 dip: weather-adjusted, 2026 is flat.
 * **Winter:** since Dec 2023 BIXI runs year-round, but winter is still only ~2.5 – 3 % of annual trips.
 """)
